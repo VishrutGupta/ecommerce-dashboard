@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NovaSell · Revenue Intelligence Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b10;
+    --surface: #0f1420;
+    --surface2: #151c2c;
+    --border: rgba(255,255,255,0.06);
+    --accent: #00e5b0;
+    --accent2: #7b61ff;
+    --accent3: #ff6b6b;
+    --accent4: #ffd166;
+    --text: #f0f4ff;
+    --muted: #5a6480;
+    --muted2: #8892a4;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content:'';
+    position:fixed;
+    top:-200px; left:-200px;
+    width:600px; height:600px;
+    background: radial-gradient(circle, rgba(0,229,176,0.04) 0%, transparent 70%);
+    pointer-events:none;
+  }
+  body::after {
+    content:'';
+    position:fixed;
+    bottom:-200px; right:-200px;
+    width:700px; height:700px;
+    background: radial-gradient(circle, rgba(123,97,255,0.05) 0%, transparent 70%);
+    pointer-events:none;
+  }
+
+  /* HEADER */
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 20px 36px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8,11,16,0.8);
+    backdrop-filter: blur(12px);
+    position:sticky; top:0; z-index:100;
+  }
+  .logo {
+    display:flex; align-items:center; gap:10px;
+    font-weight:800; font-size:1.1rem; letter-spacing:-0.02em;
+  }
+  .logo-dot {
+    width:8px; height:8px; border-radius:50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+  .header-right { display:flex; align-items:center; gap:20px; }
+  .period-badge {
+    font-family:'DM Mono',monospace;
+    font-size:0.72rem; color:var(--muted2);
+    background:var(--surface2);
+    border:1px solid var(--border);
+    padding:5px 12px; border-radius:20px;
+    letter-spacing:0.05em;
+  }
+  .live-tag {
+    display:flex; align-items:center; gap:6px;
+    font-family:'DM Mono',monospace;
+    font-size:0.7rem; color:var(--accent);
+    letter-spacing:0.08em;
+  }
+  .live-dot {
+    width:6px; height:6px; border-radius:50%;
+    background:var(--accent);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  /* LAYOUT */
+  main { padding: 28px 36px; max-width:1400px; margin:0 auto; }
+
+  .section-label {
+    font-family:'DM Mono',monospace;
+    font-size:0.65rem; letter-spacing:0.15em;
+    color:var(--muted); text-transform:uppercase;
+    margin-bottom:16px;
+  }
+
+  /* KPI GRID */
+  .kpi-grid {
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap:16px;
+    margin-bottom:28px;
+    animation: fadeUp 0.5s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(16px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius:16px;
+    padding:22px 24px;
+    position:relative;
+    overflow:hidden;
+    transition:border-color 0.2s, transform 0.2s;
+  }
+  .kpi-card:hover {
+    border-color: rgba(255,255,255,0.14);
+    transform:translateY(-2px);
+  }
+  .kpi-card::before {
+    content:'';
+    position:absolute;
+    top:0; left:0; right:0; height:2px;
+    border-radius:2px 2px 0 0;
+  }
+  .kpi-card:nth-child(1)::before { background: var(--accent); }
+  .kpi-card:nth-child(2)::before { background: var(--accent2); }
+  .kpi-card:nth-child(3)::before { background: var(--accent3); }
+  .kpi-card:nth-child(4)::before { background: var(--accent4); }
+
+  .kpi-label {
+    font-family:'DM Mono',monospace;
+    font-size:0.65rem; letter-spacing:0.12em; color:var(--muted2);
+    text-transform:uppercase; margin-bottom:10px;
+  }
+  .kpi-value {
+    font-size:2rem; font-weight:800; letter-spacing:-0.04em;
+    line-height:1;
+  }
+  .kpi-card:nth-child(1) .kpi-value { color:var(--accent); }
+  .kpi-card:nth-child(2) .kpi-value { color:var(--accent2); }
+  .kpi-card:nth-child(3) .kpi-value { color:var(--accent3); }
+  .kpi-card:nth-child(4) .kpi-value { color:var(--accent4); }
+
+  .kpi-change {
+    margin-top:10px;
+    font-size:0.75rem;
+    display:flex; align-items:center; gap:5px;
+    color:var(--muted2);
+  }
+  .change-up { color:#00e5b0; }
+  .change-down { color:#ff6b6b; }
+
+  .kpi-sparkline { margin-top:14px; height:38px; }
+
+  /* CHARTS ROW */
+  .charts-row {
+    display:grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap:16px;
+    margin-bottom:28px;
+    animation: fadeUp 0.6s ease both;
+  }
+  .chart-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:24px;
+  }
+  .chart-header {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:20px;
+  }
+  .chart-title {
+    font-weight:700; font-size:0.95rem;
+  }
+  .chart-sub {
+    font-family:'DM Mono',monospace;
+    font-size:0.65rem; color:var(--muted2);
+    margin-top:3px;
+  }
+  .chart-legend {
+    display:flex; gap:14px;
+  }
+  .legend-item {
+    display:flex; align-items:center; gap:6px;
+    font-size:0.7rem; color:var(--muted2);
+    font-family:'DM Mono',monospace;
+  }
+  .legend-dot {
+    width:8px; height:8px; border-radius:2px;
+  }
+
+  /* BOTTOM ROW */
+  .bottom-row {
+    display:grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap:16px;
+    animation: fadeUp 0.7s ease both;
+  }
+
+  /* TABLE */
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th {
+    font-family:'DM Mono',monospace;
+    font-size:0.6rem; letter-spacing:0.12em;
+    color:var(--muted); text-transform:uppercase;
+    padding:8px 0; border-bottom:1px solid var(--border);
+    text-align:left; font-weight:400;
+  }
+  td {
+    font-size:0.8rem; padding:10px 0;
+    border-bottom:1px solid rgba(255,255,255,0.03);
+    color:var(--muted2);
+  }
+  td:first-child { color:var(--text); font-weight:600; }
+  .badge {
+    display:inline-block;
+    padding:2px 8px; border-radius:20px;
+    font-family:'DM Mono',monospace; font-size:0.6rem;
+    letter-spacing:0.05em;
+  }
+  .badge-up { background:rgba(0,229,176,0.1); color:var(--accent); }
+  .badge-down { background:rgba(255,107,107,0.1); color:var(--accent3); }
+  .badge-mid { background:rgba(255,209,102,0.1); color:var(--accent4); }
+
+  /* PROGRESS BARS */
+  .prog-item { margin-bottom:16px; }
+  .prog-header { display:flex; justify-content:space-between; margin-bottom:6px; }
+  .prog-name { font-size:0.8rem; font-weight:600; }
+  .prog-val {
+    font-family:'DM Mono',monospace;
+    font-size:0.72rem; color:var(--muted2);
+  }
+  .prog-bar {
+    height:5px; background:rgba(255,255,255,0.06);
+    border-radius:10px; overflow:hidden;
+  }
+  .prog-fill {
+    height:100%; border-radius:10px;
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  canvas { display:block; }
+
+  @media(max-width:1024px){
+    .kpi-grid { grid-template-columns:repeat(2,1fr); }
+    .charts-row { grid-template-columns:1fr; }
+    .bottom-row { grid-template-columns:1fr; }
+    main { padding:20px 18px; }
+    header { padding:16px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    NovaSell
+  </div>
+  <div class="header-right">
+    <span class="period-badge">JAN 2024 — DEC 2024</span>
+    <span class="live-tag"><span class="live-dot"></span>LIVE</span>
+  </div>
+</header>
+
+<main>
+  <p class="section-label">Revenue Intelligence · Annual Overview</p>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">$2.84M</div>
+      <div class="kpi-change"><span class="change-up">↑ 23.6%</span> vs last year</div>
+      <canvas class="kpi-sparkline" id="spark1"></canvas>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value">18,420</div>
+      <div class="kpi-change"><span class="change-up">↑ 11.2%</span> vs last year</div>
+      <canvas class="kpi-sparkline" id="spark2"></canvas>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Refund Rate</div>
+      <div class="kpi-value">4.1%</div>
+      <div class="kpi-change"><span class="change-up">↓ 1.8%</span> improvement</div>
+      <canvas class="kpi-sparkline" id="spark3"></canvas>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value">$154</div>
+      <div class="kpi-change"><span class="change-up">↑ 8.4%</span> vs last year</div>
+      <canvas class="kpi-sparkline" id="spark4"></canvas>
+    </div>
+  </div>
+
+  <!-- MAIN CHARTS -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Monthly Revenue & Orders</div>
+          <div class="chart-sub">FY 2024 · USD</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Revenue</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>Orders</div>
+        </div>
+      </div>
+      <canvas id="mainChart" height="200"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Revenue by Category</div>
+          <div class="chart-sub">Share of total · FY 2024</div>
+        </div>
+      </div>
+      <canvas id="donutChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-row">
+    <!-- Top Products Table -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Top Products</div>
+          <div class="chart-sub">By revenue · Q4 2024</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Revenue</th>
+              <th>Trend</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>AirPods Pro 2</td><td>$412K</td><td><span class="badge badge-up">↑ 18%</span></td></tr>
+            <tr><td>MacBook Air M3</td><td>$387K</td><td><span class="badge badge-up">↑ 34%</span></td></tr>
+            <tr><td>iPad Pro 12.9"</td><td>$298K</td><td><span class="badge badge-mid">→ 2%</span></td></tr>
+            <tr><td>Apple Watch S9</td><td>$241K</td><td><span class="badge badge-down">↓ 7%</span></td></tr>
+            <tr><td>iPhone 15 Plus</td><td>$219K</td><td><span class="badge badge-up">↑ 11%</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Channel Performance -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Channel Performance</div>
+          <div class="chart-sub">Revenue share · FY 2024</div>
+        </div>
+      </div>
+      <div style="margin-top:8px;">
+        <div class="prog-item">
+          <div class="prog-header"><span class="prog-name">Direct / Website</span><span class="prog-val">$1.18M · 41%</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:41%;background:var(--accent);"></div></div>
+        </div>
+        <div class="prog-item">
+          <div class="prog-header"><span class="prog-name">Amazon</span><span class="prog-val">$740K · 26%</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:26%;background:var(--accent2);"></div></div>
+        </div>
+        <div class="prog-item">
+          <div class="prog-header"><span class="prog-name">Retail Partners</span><span class="prog-val">$568K · 20%</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:20%;background:var(--accent4);"></div></div>
+        </div>
+        <div class="prog-item">
+          <div class="prog-header"><span class="prog-name">Instagram Shop</span><span class="prog-val">$256K · 9%</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:9%;background:#f472b6;"></div></div>
+        </div>
+        <div class="prog-item">
+          <div class="prog-header"><span class="prog-name">Other</span><span class="prog-val">$114K · 4%</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:4%;background:var(--muted);"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Geographic Revenue -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Geographic Revenue</div>
+          <div class="chart-sub">Top regions · FY 2024</div>
+        </div>
+      </div>
+      <canvas id="geoChart" height="220"></canvas>
+    </div>
+  </div>
+</main>
+
+<script>
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// SPARKLINES
+function drawSpark(id, data, color) {
+  const ctx = document.getElementById(id).getContext('2d');
+  new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: data.map((_,i)=>i),
+      datasets:[{
+        data, borderColor:color, borderWidth:1.5,
+        tension:0.4, pointRadius:0, fill:true,
+        backgroundColor: color.replace(')',',0.08)').replace('rgb','rgba')
+      }]
+    },
+    options:{
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{x:{display:false},y:{display:false}},
+      animation:{duration:1000}
+    }
+  });
+}
+
+drawSpark('spark1',[180,195,210,230,218,260,275,290,310,295,320,340],'rgb(0,229,176)');
+drawSpark('spark2',[1100,1200,1300,1450,1380,1600,1700,1750,1850,1780,1920,2000],'rgb(123,97,255)');
+drawSpark('spark3',[6.2,5.8,5.5,5.2,4.8,4.5,4.6,4.3,4.0,3.9,4.2,4.1],'rgb(255,107,107)');
+drawSpark('spark4',[120,128,134,140,138,148,152,155,160,158,162,154],'rgb(255,209,102)');
+
+// MAIN CHART
+new Chart(document.getElementById('mainChart').getContext('2d'),{
+  type:'bar',
+  data:{
+    labels:MONTHS,
+    datasets:[
+      {
+        label:'Revenue ($K)',
+        data:[168,185,202,218,234,256,278,290,312,288,320,302],
+        backgroundColor:'rgba(0,229,176,0.15)',
+        borderColor:'rgba(0,229,176,0.8)',
+        borderWidth:1.5, borderRadius:4,
+        yAxisID:'y'
+      },
+      {
+        label:'Orders',
+        data:[1080,1220,1350,1460,1540,1680,1820,1900,2040,1860,2100,1970],
+        type:'line',
+        borderColor:'rgba(123,97,255,0.9)',
+        borderWidth:2,
+        tension:0.4, pointRadius:3,
+        pointBackgroundColor:'rgba(123,97,255,0.9)',
+        fill:false,
+        yAxisID:'y1'
+      }
+    ]
+  },
+  options:{
+    responsive:true,
+    interaction:{mode:'index',intersect:false},
+    plugins:{
+      legend:{display:false},
+      tooltip:{
+        backgroundColor:'rgba(15,20,32,0.95)',
+        borderColor:'rgba(255,255,255,0.08)',
+        borderWidth:1,
+        titleFont:{family:'DM Mono',size:11},
+        bodyFont:{family:'DM Mono',size:11},
+        padding:12
+      }
+    },
+    scales:{
+      x:{
+        grid:{color:'rgba(255,255,255,0.03)'},
+        ticks:{color:'#5a6480',font:{family:'DM Mono',size:10}}
+      },
+      y:{
+        position:'left',
+        grid:{color:'rgba(255,255,255,0.03)'},
+        ticks:{color:'#5a6480',font:{family:'DM Mono',size:10},callback:v=>'$'+v+'K'}
+      },
+      y1:{
+        position:'right',
+        grid:{display:false},
+        ticks:{color:'#5a6480',font:{family:'DM Mono',size:10}}
+      }
+    }
+  }
+});
+
+// DONUT
+new Chart(document.getElementById('donutChart').getContext('2d'),{
+  type:'doughnut',
+  data:{
+    labels:['Electronics','Accessories','Wearables','Audio','Other'],
+    datasets:[{
+      data:[38,22,18,14,8],
+      backgroundColor:[
+        'rgba(0,229,176,0.8)','rgba(123,97,255,0.8)',
+        'rgba(255,209,102,0.8)','rgba(255,107,107,0.8)',
+        'rgba(90,100,128,0.6)'
+      ],
+      borderColor:'#0f1420', borderWidth:3,
+      hoverOffset:8
+    }]
+  },
+  options:{
+    cutout:'72%',
+    plugins:{
+      legend:{
+        position:'right',
+        labels:{
+          color:'#8892a4',
+          font:{family:'DM Mono',size:10},
+          padding:12, boxWidth:10, boxHeight:10
+        }
+      },
+      tooltip:{
+        backgroundColor:'rgba(15,20,32,0.95)',
+        borderColor:'rgba(255,255,255,0.08)',
+        borderWidth:1,
+        titleFont:{family:'DM Mono',size:11},
+        bodyFont:{family:'DM Mono',size:11}
+      }
+    }
+  }
+});
+
+// GEO BAR
+new Chart(document.getElementById('geoChart').getContext('2d'),{
+  type:'bar',
+  data:{
+    labels:['North America','Europe','Asia Pacific','Middle East','LATAM'],
+    datasets:[{
+      data:[1.18,0.74,0.52,0.22,0.18],
+      backgroundColor:[
+        'rgba(0,229,176,0.7)',
+        'rgba(123,97,255,0.7)',
+        'rgba(255,209,102,0.7)',
+        'rgba(255,107,107,0.7)',
+        'rgba(90,100,128,0.5)'
+      ],
+      borderRadius:6, borderSkipped:false
+    }]
+  },
+  options:{
+    indexAxis:'y',
+    plugins:{
+      legend:{display:false},
+      tooltip:{
+        backgroundColor:'rgba(15,20,32,0.95)',
+        borderColor:'rgba(255,255,255,0.08)',
+        borderWidth:1,
+        callbacks:{label:ctx=>' $'+ctx.raw+'M'}
+      }
+    },
+    scales:{
+      x:{
+        grid:{color:'rgba(255,255,255,0.03)'},
+        ticks:{color:'#5a6480',font:{family:'DM Mono',size:10},callback:v=>'$'+v+'M'}
+      },
+      y:{
+        grid:{display:false},
+        ticks:{color:'#8892a4',font:{family:'DM Mono',size:10}}
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
